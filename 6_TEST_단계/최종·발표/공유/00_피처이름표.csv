@@ -1,0 +1,35 @@
+code,그림_이름,english,묶음,group_en,10p2_사용,설명
+A_segk,구간 첨도 · 전대역,SegKurt_Full,충격 뾰족함,Impulsiveness,1,10 Hz 고역 신호를 0.1 s 구간으로 나눈 첨도의 평균
+b25_5_segk,구간 첨도 · 2.5–5 kHz,SegKurt_2.5-5k,충격 뾰족함,Impulsiveness,1,2.5–5 kHz 대역통과 신호의 0.1 s 구간 첨도 평균
+D_segk,구간 첨도 · 백색화,SegKurt_White,충격 뾰족함,Impulsiveness,1,AR(40) 백색화 신호의 0.1 s 구간 첨도 평균 (울림을 걷어낸 충격 자체)
+A_kurt,첨도 · 전대역,Kurt_Full,충격 뾰족함,Impulsiveness,1,10 Hz 고역 신호 전체(2 s)의 첨도
+b25_5_kurt,첨도 · 2.5–5 kHz,Kurt_2.5-5k,충격 뾰족함,Impulsiveness,1,2.5–5 kHz 대역통과 신호 전체의 첨도
+SK_200_3k,스펙트럼 첨도 · 0.2–3 kHz,SpecKurt_0.2-3k,충격 뾰족함,Impulsiveness,1,STFT 주파수 칸마다 시간 방향 첨도를 0.2–3 kHz에서 평균 (그 대역이 가끔 크게 튀는가)
+D_kurt,첨도 · 백색화,Kurt_White,충격 뾰족함,Impulsiveness,0,AR(40) 백색화 신호 전체의 첨도
+A_crest,파고율 · 전대역,Crest_Full,충격 뾰족함,Impulsiveness,0,최대 |x| ÷ RMS (10 Hz 고역)
+b25_5_crest,파고율 · 2.5–5 kHz,Crest_2.5-5k,충격 뾰족함,Impulsiveness,0,최대 |x| ÷ RMS (2.5–5 kHz)
+D_crest,파고율 · 백색화,Crest_White,충격 뾰족함,Impulsiveness,0,최대 |x| ÷ RMS (백색화)
+D_nimp,충격 수,ImpactCount,충격 횟수,ImpactCount,1,백색화 신호에서 바탕(MAD σ)의 8배를 넘는 봉우리 수 (10 ms 간격)
+I_density,충격 시간 비율,ImpactTimeFrac,충격 횟수,ImpactCount,1,포락이 중앙값의 6배를 넘는 시점 주변 10 ms가 2 s 중 차지하는 비율
+I_top5_ratio,상위 5 충격 높이비,Top5HeightRatio,충격 횟수,ImpactCount,0,큰 충격 5개 높이 평균 ÷ 가장 큰 충격 높이
+I_count_per_max,충격 수 ÷ 최대 높이,CountPerMaxHeight,충격 횟수,ImpactCount,0,충격 수 ÷ 가장 큰 충격 높이(바탕 배수)
+I_interval_cv,충격 간격 변동계수,IntervalCV,충격 횟수,ImpactCount,0,충격 간격의 표준편차 ÷ 평균 (충격 3개 이상)
+R_frac_2_5k,2–5 kHz 울림 비율 · 큰 충격,RingFrac_2-5k_Top20,울림 주파수,RingFrequency,1,큰 충격 20개마다 직후 12 ms 스펙트럼 최대 주파수가 2–5 kHz인 비율
+H8_ring_2-4k,2–4 kHz 울림 비율 · 모든 충격,RingFrac_2-4k_All,울림 주파수,RingFrequency,1,모든 충격마다 직후 8 ms 최대 주파수가 2–4 kHz인 비율. 충격이 적으면 정상 비율 쪽으로 당김 (k + 5·p0)/(n + 5)
+R_fpeak_med,울림 주파수 중앙값,RingFreq_Median,울림 주파수,RingFrequency,0,큰 충격 20개의 직후 12 ms 최대 주파수 중앙값
+R_ring_25_58,울림 에너지비 2–5 ÷ 5–8 kHz,RingRatio_2-5k/5-8k,울림 대역,RingBand,1,큰 충격 직후 12 ms의 2–5 kHz 에너지 ÷ 5–8 kHz 에너지 (중앙값)
+R_ring_811_58,울림 에너지비 8–11 ÷ 5–8 kHz,RingRatio_8-11k/5-8k,울림 대역,RingBand,1,큰 충격 직후 12 ms의 8–11 kHz 에너지 ÷ 5–8 kHz 에너지 (중앙값)
+R_811_over_25,대역 RMS비 8–11 ÷ 2.5–5 kHz,BandRatio_8-11k/2.5-5k,울림 대역,RingBand,1,신호 전체의 8–11 kHz RMS ÷ 2.5–5 kHz RMS (충격 구간만이 아님)
+R_811_over_58,대역 RMS비 8–11 ÷ 5–8 kHz,BandRatio_8-11k/5-8k,울림 대역,RingBand,0,신호 전체의 8–11 kHz RMS ÷ 5–8 kHz RMS
+H13_share_2-4k,에너지 몫 · 2–4 kHz,BandShare_2-4k,울림 대역,RingBand,1,"Welch PSD의 2–4 kHz 에너지 ÷ 1–11 kHz 에너지, log10"
+AR_resid,정상 AR 예측 오차,AR_Residual,울림 대역,RingBand,1,학습 정상으로 만든 AR(40) 예측기가 이 파일을 얼마나 못 맞추나 (정상 공진과 다른 정도)
+A_er_0_1k,에너지 몫 · 0–1 kHz,BandShare_0-1k,울림 대역,RingBand,0,Welch PSD 10 Hz–1 kHz ÷ 전체
+A_er_1_2k,에너지 몫 · 1–2.5 kHz,BandShare_1-2.5k,울림 대역,RingBand,0,Welch PSD 1–2.5 kHz ÷ 전체
+A_er_2_5k,에너지 몫 · 2.5–5 kHz,BandShare_2.5-5k,울림 대역,RingBand,0,Welch PSD 2.5–5 kHz ÷ 전체
+A_er_5_8k,에너지 몫 · 5–8 kHz,BandShare_5-8k,울림 대역,RingBand,0,Welch PSD 5–8 kHz ÷ 전체
+A_er_8_12k,에너지 몫 · 8–12.5 kHz,BandShare_8-12.5k,울림 대역,RingBand,0,Welch PSD 8–12.5 kHz ÷ 전체
+A_centroid,스펙트럼 무게중심,SpecCentroid,울림 대역,RingBand,0,Welch PSD의 주파수 가중 평균
+A_rms,RMS · 전대역,RMS_Full,크기 · 모양,LevelShape,0,10 Hz 고역 신호의 RMS
+b25_5_rms,RMS · 2.5–5 kHz,RMS_2.5-5k,크기 · 모양,LevelShape,0,2.5–5 kHz 대역 RMS
+A_hj_mob,Hjorth 이동도,HjorthMobility,크기 · 모양,LevelShape,0,sd(x') ÷ sd(x): 평균 주파수 감각
+A_hj_cpx,Hjorth 복잡도,HjorthComplexity,크기 · 모양,LevelShape,0,이동도(x') ÷ 이동도(x): 파형이 사인파에서 벗어난 정도

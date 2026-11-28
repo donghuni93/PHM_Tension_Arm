@@ -1,0 +1,587 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>새 모델 뷰어</title>
+<style>
+/* 기존 RF뷰어.html 과 같은 레이아웃 · 색: 정상 = 파랑 · 고장 = 주황 고정 */
+:root {
+  --bg: #f6f7f8; --surface: #fcfcfb; --ink: #0f1419; --ink-2: #4b5560; --muted: #858c94;
+  --grid: #e3e6e9; --axis: #c2c8ce; --line: rgba(15,20,25,0.10); --accent: #1d3f66; --accent-wash: #e6edf5;
+  --normal: #2a78d6; --fault: #eb6834; --critical: #d03b3b; --good: #0a7d0a; --band: rgba(42,120,214,0.10); --band-f: rgba(235,104,52,0.10);
+  --font: system-ui, -apple-system, "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, "D2Coding", monospace;
+}
+@media (prefers-color-scheme: dark) { :root {
+  --bg: #0f1113; --surface: #17191c; --ink: #eef0f2; --ink-2: #b9c0c7; --muted: #8a9198;
+  --grid: #272b30; --axis: #3a4047; --line: rgba(255,255,255,0.10); --accent: #9cbbe0; --accent-wash: #1c2633;
+  --normal: #3987e5; --fault: #d95926; --critical: #e66767; --good: #0ca30c; --band: rgba(57,135,229,0.16); --band-f: rgba(217,89,38,0.16); color-scheme: dark } }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 14px; line-height: 1.55 }
+[hidden] { display: none !important }
+* { box-sizing: border-box }
+.app { display: grid; grid-template-columns: 200px minmax(0, 1fr); min-height: 100vh }
+nav { border-right: 1px solid var(--line); padding: 18px 12px; position: sticky; top: 0; align-self: start; height: 100vh; display: flex; flex-direction: column; gap: 4px }
+nav .brand { font-weight: 700; font-size: 15px; padding: 0 8px 4px }
+nav .sub { color: var(--muted); font-size: 12px; padding: 0 8px 14px }
+nav a { display: block; padding: 7px 10px; border-radius: 6px; color: var(--ink-2); text-decoration: none; font-size: 13.5px }
+nav a:hover { background: var(--accent-wash) }
+nav a[aria-current="page"] { background: var(--accent-wash); color: var(--accent); font-weight: 600 }
+nav a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+nav .foot { margin-top: auto; color: var(--muted); font-size: 11.5px; padding: 8px }
+main { padding: 22px 16px 60px; max-width: 1180px; width: 100% }
+h1 { font-size: 21px; margin: 0 0 4px; text-wrap: balance }
+h2 { font-size: 15.5px; margin: 26px 0 8px; text-wrap: balance }
+h3 { font-size: 14px; margin: 18px 0 6px }
+p { margin: 6px 0; max-width: 72ch } .lead { color: var(--ink-2) } .small { font-size: 12.5px; color: var(--muted) }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 14px } .grid2 > * { min-width: 0 }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 10px; margin: 14px 0 }
+.tile { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px }
+.tile .k { font-size: 12px; color: var(--muted) } .tile .v { font-size: 24px; font-weight: 650; font-variant-numeric: tabular-nums } .tile .d { font-size: 12px; color: var(--ink-2) }
+.tile.hl { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent) }
+svg { display: block; max-width: 100%; height: auto } svg text { fill: var(--muted); font-family: var(--font); font-size: 11px }
+svg .ink { fill: var(--ink) } svg .ink2 { fill: var(--ink-2) }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12.5px; color: var(--ink-2); margin: 4px 0 } .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px }
+.scroll { overflow-x: auto }
+table { border-collapse: collapse; width: 100%; font-size: 13px } th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--grid); vertical-align: top }
+th { color: var(--muted); font-weight: 600; font-size: 12px } td.num, th.num { text-align: right; font-variant-numeric: tabular-nums }
+tr.click { cursor: pointer } tr.click:hover td { background: var(--accent-wash) }
+.pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11.5px; border: 1px solid var(--line); white-space: nowrap; font-weight: 500 }
+.pill.n { color: var(--normal); border-color: var(--normal) } .pill.f { color: var(--fault); border-color: var(--fault) }
+.pill.bad { color: var(--critical); border-color: var(--critical) } .pill.ok { color: var(--good); border-color: var(--good) }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0 }
+button { font: inherit; font-size: 13px; padding: 5px 10px; border-radius: 6px; border: 1px solid var(--axis); background: var(--surface); color: var(--ink); cursor: pointer }
+button[aria-pressed="true"] { background: var(--accent); color: var(--surface); border-color: var(--accent) }
+.flist { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 4px; max-height: 210px; overflow-y: auto; padding: 6px }
+.flist button { padding: 3px 0; font-size: 12px; font-family: var(--mono); position: relative }
+.flist button.wrong::after, .flist button.chg::after { content: ""; position: absolute; top: 3px; right: 4px; width: 6px; height: 6px; border-radius: 50%; background: var(--critical) }
+.flist button.cur { outline: 2px solid var(--accent) }
+.flist button.f { color: var(--fault) } .flist button.n { color: var(--normal) }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 3px 14px; font-size: 13px } .kv dt { color: var(--muted) } .kv dd { margin: 0; font-variant-numeric: tabular-nums }
+.steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; margin: 10px 0 }
+.steps .st { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px }
+.steps .st b { display: block; margin-bottom: 2px } .steps .st span { font-size: 12.5px; color: var(--ink-2) }
+.steps .st.off { opacity: .55; border-style: dashed }
+.tip { position: fixed; pointer-events: none; background: var(--ink); color: var(--surface); font-size: 12px; padding: 6px 9px; border-radius: 6px; max-width: 300px; z-index: 50; line-height: 1.45 }
+.callout { border-left: 3px solid var(--accent); padding: 8px 12px; background: var(--accent-wash); border-radius: 0 8px 8px 0; margin: 10px 0; max-width: 100ch }
+.callout.warn { border-left-color: var(--critical) }
+@media (max-width: 760px) {
+  .app { grid-template-columns: minmax(0, 1fr) }
+  nav { position: sticky; top: 0; height: auto; flex-direction: row; flex-wrap: wrap; border-right: 0; border-bottom: 1px solid var(--line); background: var(--bg); z-index: 5; padding: 8px 16px }
+  nav .sub, nav .foot { display: none } nav .brand { width: 100%; padding: 0 0 4px }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <nav aria-label="화면">
+    <div class="brand">새 모델 뷰어</div>
+    <div class="sub" id="navSub"></div>
+    <a href="#final">모델 요약</a>
+    <a href="#flow" id="navFlow">방식 흐름 · 울림 피처</a>
+    <a href="#perf">성능 비교</a>
+    <a href="#features" id="navFeat">새 피처</a>
+    <a href="#errors">틀리는 파일</a>
+    <a href="#files">파일 한 개씩</a>
+    <a href="#val">val 판정</a>
+    <a href="#test">test 판정</a>
+    <div class="foot">train 150개 · 같은 분할 20회<br>바깥 · 안쪽 층화 5-fold<br>정상 = <span style="color:var(--normal)">●</span> 파랑 · 고장 = <span style="color:var(--fault)">●</span> 주황</div>
+  </nav>
+  <main id="main"></main>
+</div>
+<div class="tip" id="tip" hidden></div>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+const D = JSON.parse(document.getElementById('data').textContent);
+const $ = (s, r = document) => r.querySelector(s);
+const NS = 'http://www.w3.org/2000/svg';
+function S(tag, a = {}, kids = []) { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); for (const c of [].concat(kids)) if (c != null) e.append(c); return e }
+function H(tag, a = {}, kids = []) { const e = document.createElement(tag); for (const k in a) { if (k === 'html') e.innerHTML = a[k]; else if (k.startsWith('on')) e.addEventListener(k.slice(2), a[k]); else e.setAttribute(k, a[k]) } for (const c of [].concat(kids)) if (c != null) e.append(c); return e }
+const tip = $('#tip');
+function hoverTip(el, html) { el.addEventListener('mousemove', e => { tip.innerHTML = html; tip.hidden = false; tip.style.left = Math.min(e.clientX + 14, innerWidth - 310) + 'px'; tip.style.top = (e.clientY + 14) + 'px' }); el.addEventListener('mouseleave', () => tip.hidden = true) }
+const fmt = (v, d = 3) => v == null || isNaN(v) ? '–' : (+v).toFixed(d);
+const mean = a => a.reduce((s, v) => s + v, 0) / a.length;
+const sd = a => { const m = mean(a); return Math.sqrt(a.reduce((s, v) => s + (v - m) ** 2, 0) / (a.length - 1)) };
+function quant(a, q) { const s = a.filter(v => v != null).slice().sort((x, y) => x - y); const i = (s.length - 1) * q, lo = Math.floor(i); return s[lo] + (s[Math.min(lo + 1, s.length - 1)] - s[lo]) * (i - lo) }
+const lab = k => (D.labels[k] || {}).label || k;
+const grp = k => (D.labels[k] || {}).group || '';
+const T = D.train, Y = T.map(f => f.y), CV = D.cv, B = CV.base, N = CV.new, REF = D.ref_final;
+const isNew = k => D.new.includes(k);
+const M = D.meta || { title: '새 모델 — RF 배깅 + 새 피처 3개 (8.3k 규칙 없음)', short: 'RF 배깅 + H8 · H13 · H3', nfeat: 35, how: '후보 35개 중 뽑을 때마다 10개 선택' };
+const CMP = M.cmp || '새 피처 없음 (32개 중 10개)', CMPS = M.cmpShort || '새 피처 없음', EFF = M.eff || '새 피처 효과';
+const FORCED = D.forced || [], NNEW = D.new.length, NEWS = D.new.map(k => k.split('_')[0]).join(' · ');
+document.title = M.title; $('#navSub').innerHTML = `${M.short}<br>8.3k 규칙 없음`; $('#navFeat').textContent = `새 피처 ${NNEW}개`; if (!NNEW) { $('#navFeat').hidden = true; $('#navFlow').hidden = true }
+function tile(k, v, d, hl) { return H('div', { class: 'tile' + (hl ? ' hl' : '') }, [H('div', { class: 'k' }, k), H('div', { class: 'v' }, v), H('div', { class: 'd' }, d)]) }
+const paired = (a, b) => { let up = 0, eq = 0, dn = 0; a.forEach((v, i) => { const d = b[i] - v; if (d > 1e-9) up++; else if (d < -1e-9) dn++; else eq++ }); return { up, eq, dn } };
+function signP(up, dn) { const n = up + dn; if (!n) return 1; const k = Math.min(up, dn); let s = 0, c = 1; for (let i = 0; i <= k; i++) { s += c; c = c * (n - i) / (i + 1) } return Math.min(1, 2 * s / 2 ** n) }
+
+// ---------------- 모델 요약 ----------------
+function viewFinal(m) {
+  const pr = paired(B.f2, N.f2), dF = mean(N.f2) - mean(B.f2), dRef = mean(N.f2) - REF.f2;
+  m.append(H('h1', {}, M.title),
+    H('p', { class: 'lead' }, `최종 모델(RF 배깅 + 8.3k)에서 8.3k 규칙을 빼고, ${M.how}해 RF 배깅 하나로만 판정합니다. 모든 점수는 train 150개에서 같은 분할 20회 중첩 교차검증(정직 평가)입니다.`));
+  m.append(H('div', { class: 'tiles' }, [
+    tile('새 모델 F2', `${fmt(mean(N.f2))}`, `± ${fmt(sd(N.f2))} · 20회`, true),
+    tile(`비교: ${CMP}`, fmt(mean(B.f2)), `± ${fmt(sd(B.f2))} · 규칙 없음`),
+    tile(`${EFF} (짝 비교)`, `${dF >= 0 ? '+' : ''}${fmt(dF)}`, `좋아짐 ${pr.up} · 같음 ${pr.eq} · 나빠짐 ${pr.dn} (p ≈ ${fmt(signP(pr.up, pr.dn), 2)})`),
+    tile('놓친 고장 / 회', fmt(mean(N.miss), 2), `${CMPS} ${fmt(mean(B.miss), 2)} · 최종 ${fmt(REF.miss, 2)}`),
+    tile('오경보 / 회', fmt(mean(N.fa), 2), `${CMPS} ${fmt(mean(B.fa), 2)} · 최종 ${fmt(REF.fa, 2)}`),
+    tile('참고: 기존 최종 (+8.3k)', fmt(REF.f2), `새 모델과 차이 ${dRef >= 0 ? '+' : ''}${fmt(dRef)}`)]));
+  m.append(H('div', { class: 'callout', html: M.summary || summaryText() }));
+  m.append(H('h2', {}, '판정 순서'));
+  m.append(H('div', { class: 'steps' }, [
+    H('div', { class: 'st' }, [H('b', {}, NNEW ? `① 기존 후보 32개 + 새 피처 ${NNEW}개` : '① 기존 후보 32개'), H('span', { html: NNEW ? D.new.map(k => `<b>${k.split('_')[0]}</b> ${lab(k)}`).join(' · ') + '. 파일마다 독립 계산' : '충격 반복 · 충격성 · 울림 주파수 · 정상 이탈. 파일마다 독립 계산 (최종모델.py 그대로)' })]),
+    H('div', { class: 'st' }, [H('b', {}, '② 80% 뽑기 × 10번'), H('span', {}, `정상 · 고장 각각 80% 층화 비복원. 뽑을 때마다 AUC 순 → |r| > 0.85 제거 → VIF > 10 제거 → 상위 10개${FORCED.length ? ` + ${FORCED.map(k => k.split('_')[0]).join(' · ')} 항상 추가 (${10 + FORCED.length}개)` : ''} → RF 300그루`)]),
+    H('div', { class: 'st' }, [H('b', {}, `③ 확률 평균 ≥ ${fmt(D.thr, 3)} → 고장`), H('span', {}, '임계값 = 학습 150개 안쪽 5-fold OOF 에서 F2 최고점 −0.02 이내 구간의 가운데')]),
+    H('div', { class: 'st off' }, [H('b', {}, '✕ 8.3k 규칙 — 뺌'), H('span', {}, '8.20–8.45 kHz 봉우리 규칙(돌출 ≥ 0.75 · 폭 ≥ 150 Hz)은 쓰지 않음')])]));
+  m.append(H('p', { class: 'small' }, 'H8 의 "충격이 적은 파일 보정" = (2–4 kHz 충격 수 + 5·p0) / (충격 수 + 5), p0 = 학습 쪽 정상 파일의 합동 비율. 교차검증에서는 fold 마다 학습 쪽 정상으로만 p0 를 다시 계산합니다(평가 파일 정보 안 섞임).'));
+  // 피처 선택 빈도
+  m.append(H('h2', {}, '어떤 피처가 뽑혔나 — 교차검증 배깅 1000번 중 뽑힌 비율'));
+  const sel = N.sel, keys = Object.keys(sel).sort((a, b) => sel[b] - sel[a]);
+  const W = 900, rh = 22, L = 330, Hh = keys.length * rh + 26, X = v => L + v * (W - L - 60);
+  const svg = S('svg', { viewBox: `0 0 ${W} ${Hh}`, role: 'img', 'aria-label': '피처 선택 빈도' });
+  for (let t = 0; t <= 1.001; t += .25) svg.append(S('line', { x1: X(t), x2: X(t), y1: 0, y2: Hh - 20, stroke: 'var(--grid)' }), S('text', { x: X(t), y: Hh - 6, 'text-anchor': 'middle' }, `${(t * 100).toFixed(0)}%`));
+  keys.forEach((k, i) => {
+    const y = i * rh + 4, v = sel[k], b = B.sel[k] || 0, nw = isNew(k);
+    svg.append(S('text', { x: L - 8, y: y + 13, 'text-anchor': 'end', class: nw ? 'ink' : 'ink2', 'font-weight': nw ? 650 : 400 }, `${k} · ${lab(k)}`.slice(0, 46)));
+    const r = S('rect', { x: L, y: y + 3, width: Math.max(1, X(v) - L), height: 14, rx: 3, fill: nw ? 'var(--fault)' : 'var(--accent)', 'fill-opacity': nw ? .9 : .55 });
+    hoverTip(r, `<b>${k}</b><br>새 모델 ${fmt(v * 100, 0)}% · 새 피처 없을 때 ${fmt(b * 100, 0)}%`); svg.append(r);
+    if (!nw) svg.append(S('line', { x1: X(b), x2: X(b), y1: y + 1, y2: y + 19, stroke: 'var(--ink)', 'stroke-width': 1.5 }));
+    svg.append(S('text', { x: X(v) + 6, y: y + 13, class: 'ink2' }, `${fmt(v * 100, 0)}%${!nw && Math.abs(v - b) >= .1 ? ` (전 ${fmt(b * 100, 0)}%)` : ''}`));
+  });
+  m.append(H('div', { class: 'panel scroll' }, svg));
+  m.append(H('p', { class: 'small' }, '주황 = 새 피처 · 파랑 = 기존 피처. 검은 세로선 = 새 피처가 없을 때 같은 피처가 뽑힌 비율. ' + (FORCED.length ? `${FORCED.join(' · ')} 는 선택 없이 항상 들어가서 100% 입니다. 기존 10개 선택은 새 피처가 없을 때와 같은 방식이라 비율이 거의 같습니다.` : '새 피처가 자리를 차지하면 비슷한 기존 피처의 비율이 내려갑니다.')));
+}
+function summaryText() {
+  const pr = paired(B.f2, N.f2), dF = mean(N.f2) - mean(B.f2), dRef = mean(N.f2) - REF.f2;
+  const better = pr.up > pr.dn && mean(N.miss) <= mean(B.miss) + 1e-9;
+  const s1 = better ? `<b>새 피처(${NEWS})는 효과가 있습니다.</b> 같은 분할 20회 중 ${pr.up}회 좋아지고 ${pr.dn}회 나빠졌습니다(F2 ${dF >= 0 ? '+' : ''}${fmt(dF)}, 놓친 고장 ${fmt(mean(B.miss), 2)} → ${fmt(mean(N.miss), 2)} / 회).`
+    : `<b>새 피처(${NEWS})의 효과는 채택 기준(좋아짐 > 나빠짐 · 놓침이 늘지 않음)을 넘지 못했습니다.</b> 20회 중 좋아짐 ${pr.up} · 나빠짐 ${pr.dn}, F2 ${dF >= 0 ? '+' : ''}${fmt(dF)}, 놓친 고장 ${fmt(mean(B.miss), 2)} → ${fmt(mean(N.miss), 2)} / 회.`;
+  const s2 = dRef >= 0 ? ` 8.3k 규칙이 있던 기존 최종(${fmt(REF.f2)})보다도 ${fmt(dRef)} 높아, 규칙 없이 RF 하나로 같은 수준 이상입니다.`
+    : ` 다만 8.3k 규칙이 있던 기존 최종(${fmt(REF.f2)})보다는 ${fmt(-dRef)} 낮습니다 — 규칙을 뺀 값입니다. 8.3 kHz형 고장(A002 · A006 · A010 · A029 · A030)이 어떻게 됐는지는 '틀리는 파일'에서 볼 수 있습니다.`;
+  return s1 + s2;
+}
+
+// ---------------- 성능 비교 ----------------
+function viewPerf(m) {
+  m.append(H('h1', {}, '성능 비교 — 같은 분할 20회 짝 비교'), H('p', { class: 'lead' }, '세 구성 모두 같은 분할(StratifiedKFold 5, random_state = 반복 번호)과 같은 배깅 시드를 씁니다. 그래서 반복마다 짝지어 비교할 수 있습니다.'));
+  const rows = [['참고: RF 배깅 + 8.3k (기존 최종)', REF.f2, REF.sd, REF.miss, REF.fa, null, '기존 기록 (최종모델.py 검증)'],
+    [`RF 배깅, 규칙 없음 · ${CMP}`, mean(B.f2), sd(B.f2), mean(B.miss), mean(B.fa), mean(B.thr), '비교 대상'],
+    [`RF 배깅, 규칙 없음 · ${M.short} (새 모델)`, mean(N.f2), sd(N.f2), mean(N.miss), mean(N.fa), mean(N.thr), M.how]];
+  const tb = H('tbody'); rows.forEach((r, i) => tb.append(H('tr', {}, [H('td', { style: i === 2 ? 'font-weight:650' : '' }, r[0]), H('td', { class: 'num' }, `${fmt(r[1])} ± ${fmt(r[2])}`), H('td', { class: 'num' }, fmt(r[3], 2)), H('td', { class: 'num' }, fmt(r[4], 2)), H('td', { class: 'num' }, fmt(r[5], 3)), H('td', { class: 'small' }, r[6])])));
+  m.append(H('div', { class: 'panel scroll' }, H('table', {}, [H('thead', {}, H('tr', {}, ['구성', 'F2 (평균 ± 표준편차)', '놓친 고장 / 회', '오경보 / 회', '임계값 평균 (fold)', ''].map((t, i) => H('th', { class: i && i < 5 ? 'num' : '' }, t)))), tb])));
+  // 반복별 덤벨
+  m.append(H('h2', {}, `반복별 F2 — ${CMPS} → 이 모델`));
+  const reps = B.f2.length, all = [...B.f2, ...N.f2, REF.f2], lo = Math.floor(Math.min(...all) * 50) / 50 - .01, hi = Math.min(1, Math.ceil(Math.max(...all) * 50) / 50 + .005);
+  const W = 900, Hh = 300, L = 48, R = 16, Tp = 14, Bt = 30, X = r => L + (r + .5) / reps * (W - L - R), Yv = v => Tp + (hi - v) / (hi - lo) * (Hh - Tp - Bt);
+  const svg = S('svg', { viewBox: `0 0 ${W} ${Hh}`, role: 'img', 'aria-label': '반복별 F2' });
+  for (let v = Math.ceil(lo * 50) / 50; v <= hi + 1e-9; v += .02) svg.append(S('line', { x1: L, x2: W - R, y1: Yv(v), y2: Yv(v), stroke: 'var(--grid)' }), S('text', { x: L - 6, y: Yv(v) + 4, 'text-anchor': 'end' }, v.toFixed(2)));
+  svg.append(S('line', { x1: L, x2: W - R, y1: Yv(REF.f2), y2: Yv(REF.f2), stroke: 'var(--ink)', 'stroke-dasharray': '5 4', 'stroke-opacity': .6 }), S('text', { x: W - R, y: Yv(REF.f2) - 5, 'text-anchor': 'end', class: 'ink2' }, `기존 최종 평균 ${fmt(REF.f2)}`));
+  for (let r = 0; r < reps; r++) {
+    const a = B.f2[r], b = N.f2[r], up = b > a + 1e-9, dn = b < a - 1e-9;
+    svg.append(S('line', { x1: X(r), x2: X(r), y1: Yv(a), y2: Yv(b), stroke: up ? 'var(--good)' : dn ? 'var(--critical)' : 'var(--axis)', 'stroke-width': 2.5 }));
+    const c1 = S('circle', { cx: X(r), cy: Yv(a), r: 4.5, fill: 'var(--surface)', stroke: 'var(--muted)', 'stroke-width': 1.8 }), c2 = S('circle', { cx: X(r), cy: Yv(b), r: 5, fill: 'var(--accent)' });
+    const t = `<b>반복 ${r}</b><br>${CMPS} ${fmt(a)} (놓침 ${B.miss[r]} · 오경보 ${B.fa[r]})<br>새 모델 ${fmt(b)} (놓침 ${N.miss[r]} · 오경보 ${N.fa[r]})`;
+    hoverTip(c1, t); hoverTip(c2, t); svg.append(c1, c2);
+    svg.append(S('text', { x: X(r), y: Hh - 10, 'text-anchor': 'middle' }, r));
+  }
+  m.append(H('div', { class: 'panel scroll' }, svg));
+  const pr = paired(B.f2, N.f2);
+  m.append(H('div', { class: 'legend' }, [H('span', { html: `<i style="background:var(--surface);border:1.8px solid var(--muted)"></i>${CMP}` }), H('span', { html: `<i style="background:var(--accent)"></i>새 모델 (${M.short})` }),
+    H('span', { html: `<span style="display:inline-block;width:18px;border-top:2.5px solid var(--good);vertical-align:3px;margin-right:6px"></span>좋아짐 ${pr.up}` }), H('span', { html: `<span style="display:inline-block;width:18px;border-top:2.5px solid var(--critical);vertical-align:3px;margin-right:6px"></span>나빠짐 ${pr.dn}` }), H('span', {}, `같음 ${pr.eq} · 부호 검정 p ≈ ${fmt(signP(pr.up, pr.dn), 3)}`)]));
+  m.append(H('p', { class: 'small' }, '가로 = 반복 번호(분할), 세로 = 그 반복에서 150개 전부의 F2. 한 번만 나눠 재면 분할 운이 모델 차이보다 커서, 같은 분할끼리 비교한 좋아짐 / 나빠짐 횟수로 판단합니다. 기존 최종(+8.3k)의 반복별 값은 이 실행에 없어 평균선만 그렸습니다.'));
+}
+
+// ---------------- 새 피처 ----------------
+const NEW_DESC = {
+  'H8_ring_2-4k': ['충격이 날 때마다 직후 8 ms 의 주 울림 주파수(1–12 kHz 중 가장 센 곳)를 보고, 2–4 kHz 인 충격의 비율. 충격이 적은 파일은 학습 정상의 비율 쪽으로 당김', '충격 뒤 2–4 kHz 로 울리는 경우가 많음'],
+  'H13_share_2-4k': ['파일 전체 2초의 1–11 kHz 진동 에너지 중 2–4 kHz 가 차지하는 비율, 상용로그', '진동 에너지가 2–4 kHz 에 더 몰려 있음'],
+  'H3_kurt_1-2k': ['1–2 kHz 만 통과시킨 파형의 첨도(Pearson), 상용로그', '그 대역에서 평소보다 유난히 큰 순간 피크가 두드러짐']};
+const SETS = Object.keys(D.sets);
+function strip(k, opts = {}) {
+  const tv = D.vals[k], all = [...tv, ...SETS.flatMap(s => D.sets[s].files.map(f => f.vals[k]))].filter(v => v != null);
+  let lo = Math.min(...all), hi = Math.max(...all); const pad = (hi - lo) * .04 || 1; lo -= pad; hi += pad;
+  const W = 900, L = 90, R = 20, rh = 40, rows = [['학습 정상 120', 0], ['학습 고장 30', 1], ...SETS.map((s, j) => [`${s} ${D.sets[s].files.length}`, 2 + j])], Hh = rows.length * rh + 30, X = v => L + (v - lo) / (hi - lo) * (W - L - R);
+  const svg = S('svg', { viewBox: `0 0 ${W} ${Hh}`, role: 'img', 'aria-label': `${k} 분포` });
+  for (let i = 0; i <= 5; i++) { const v = lo + (hi - lo) * i / 5; svg.append(S('line', { x1: X(v), x2: X(v), y1: 0, y2: Hh - 22, stroke: 'var(--grid)' }), S('text', { x: X(v), y: Hh - 8, 'text-anchor': 'middle' }, (+v).toPrecision(3))) }
+  const nv = tv.filter((_, i) => !Y[i]); const q5 = quant(nv, .05), q95 = quant(nv, .95);
+  svg.append(S('rect', { x: X(q5), y: 0, width: X(q95) - X(q5), height: Hh - 22, fill: 'var(--band)' }));
+  rows.forEach(([t, r]) => {
+    const cy = r * rh + rh / 2 + 2; svg.append(S('text', { x: 4, y: cy + 4, class: 'ink', 'font-size': 12, 'font-weight': 600 }, t));
+    const sk = r >= 2 ? SETS[r - 2] : null;
+    const pts = r < 2 ? T.map((f, i) => ({ v: tv[i], f, i })).filter(o => o.f.y === r) : D.sets[sk].files.map((f, i) => ({ v: f.vals[k], f, i }));
+    pts.forEach((o, j) => { if (o.v == null) return; const jit = (((j * 9301 + 49297) % 233280) / 233280 - .5) * (rh - 14);
+      const col = r < 2 ? (r ? 'var(--fault)' : 'var(--normal)') : (o.f.label ? 'var(--fault)' : 'var(--normal)');
+      const c = S('circle', { cx: X(o.v), cy: cy + jit, r: r >= 2 ? 4.5 : 3.4, fill: col, 'fill-opacity': r >= 2 ? .95 : .55, stroke: 'var(--surface)', 'stroke-width': .8 });
+      hoverTip(c, `<b>${o.f.name}</b>${r >= 2 ? ` · 새 모델 판정 ${o.f.label ? '고장' : '정상'}` : ''}<br>${k} = ${(+o.v).toPrecision(4)}`);
+      if (r >= 2) { c.style.cursor = 'pointer'; c.addEventListener('click', () => { setCur[sk] = o.i; location.hash = sk }) }
+      svg.append(c) });
+  });
+  return svg;
+}
+function viewFeatures(m) {
+  m.append(H('h1', {}, `새 피처 ${NNEW}개 — 무엇을 재고, 고장과 정상을 얼마나 가르나`),
+    H('p', { class: 'lead' }, 'AUC 는 학습 150개 전부로 본 단변량 값(설명용)이고, 판정 성능은 교차검증 점수로만 판단합니다. 파란 띠 = 학습 정상 120개의 5–95% 범위.'));
+  D.new.forEach(k => {
+    const [what, big] = NEW_DESC[k], au = D.aucs[k], dir = au >= .5 ? '클수록 고장' : '작을수록 고장', s = N.sel[k] || 0;
+    m.append(H('h2', {}, [`${k} `, H('span', { class: 'pill f' }, `AUC ${fmt(Math.max(au, 1 - au), 3)} · ${dir}`), H('span', { class: 'pill', style: 'margin-left:6px' }, `배깅에서 뽑힘 ${fmt(s * 100, 0)}%`)]));
+    m.append(H('div', { class: 'grid2' }, [
+      H('div', { class: 'panel' }, H('dl', { class: 'kv' }, [H('dt', {}, '잰 것'), H('dd', {}, what), H('dt', {}, '값이 크면'), H('dd', {}, big),
+        H('dt', {}, '비슷한 기존 피처'), H('dd', { html: D.near[k].map(([c, r]) => `${c} <span class="small">r = ${r >= 0 ? '+' : ''}${fmt(r, 2)}</span>`).join('<br>') })])),
+      H('div', { class: 'panel' }, [H('div', { class: 'small' }, '해석'), H('p', { html: featNote(k) })])]));
+    m.append(H('div', { class: 'panel scroll', style: 'margin-top:10px' }, strip(k)));
+  });
+  m.append(H('p', { class: 'small' }, '|r| > 0.85 인 피처는 배깅 한 번 안에서 둘 중 AUC 가 높은 쪽만 남습니다. 그래서 기존 피처와 상관이 높은 새 피처는 "새 정보"라기보다 그 기존 피처와 자리를 나눠 갖습니다. val · test 점을 누르면 그 판정 화면으로 갑니다.'));
+}
+function featNote(k) {
+  const top = D.near[k][0], s = N.sel[k] || 0;
+  const red = Math.abs(top[1]) > .85 ? `기존 <b>${top[0]}</b> 와 상관 ${fmt(top[1], 2)}로 필터 기준(0.85)을 넘어, 배깅마다 둘 중 하나만 남습니다.` : `가장 비슷한 기존 피처(${top[0]})와도 상관이 ${fmt(Math.abs(top[1]), 2)}라 <b>기존 피처와 겹치지 않는 정보</b>입니다.`;
+  const use = FORCED.includes(k) ? `선택을 거치지 않고 <b>항상 들어가는 고정 피처</b>입니다. 그래서 이 피처가 약하거나 겹쳐도 모델이 계속 씁니다.` : s >= .5 ? `배깅 ${fmt(s * 100, 0)}%에서 뽑혀 모델이 자주 씁니다.` : s >= .1 ? `배깅 ${fmt(s * 100, 0)}%에서만 뽑혀 가끔 씁니다.` : `배깅에서 거의 뽑히지 않아(${fmt(s * 100, 0)}%) 판정에 거의 영향이 없습니다.`;
+  return red + ' ' + use;
+}
+
+// ---------------- 틀리는 파일 ----------------
+let errFilter = 'changed';
+function viewErrors(m) {
+  m.append(H('h1', {}, '틀리는 파일 — 20회 중 몇 번 틀렸나'), H('p', { class: 'lead' }, '같은 분할 20회에서 각 파일이 평가 쪽에 있을 때 틀린 횟수입니다. 고장이면 놓친 횟수, 정상이면 오경보 횟수입니다.'));
+  const wb = B.wrong, wn = N.wrong, wo = D.old_wrong;
+  const idx = T.map((f, i) => i).filter(i => wb[i] || wn[i] || (wo[i] || 0));
+  const tb = H('div', { class: 'toolbar' }); [['changed', '새 피처로 바뀐 파일'], ['fault', '고장만'], ['all', `전체 ${idx.length}`]].forEach(([k, l]) => tb.append(H('button', { 'aria-pressed': errFilter === k, onclick: () => { errFilter = k; render() } }, l))); m.append(tb);
+  const rows = idx.filter(i => errFilter === 'all' || (errFilter === 'fault' ? Y[i] === 1 : wb[i] !== wn[i])).sort((a, b) => (Y[b] - Y[a]) || ((wn[b] + wb[b]) - (wn[a] + wb[a])));
+  const bar = (v, col) => { const s = S('svg', { viewBox: '0 0 104 14', width: 104, height: 14 }); s.append(S('rect', { x: 0, y: 3, width: 80, height: 8, rx: 2, fill: 'var(--grid)' }), S('rect', { x: 0, y: 3, width: v / 20 * 80, height: 8, rx: 2, fill: col }), S('text', { x: 86, y: 11, class: 'ink2' }, v)); return s };
+  const bd = H('tbody');
+  rows.forEach(i => { const f = T[i], d = wn[i] - wb[i];
+    bd.append(H('tr', { class: 'click', onclick: () => { curFile = i; location.hash = 'files' } }, [H('td', { style: 'font-family:var(--mono)' }, f.name), H('td', {}, H('span', { class: 'pill ' + (f.y ? 'f' : 'n') }, f.y ? '고장' : '정상')),
+      H('td', {}, bar(wo[i] || 0, 'var(--muted)')), H('td', {}, bar(wb[i], 'var(--axis)')), H('td', {}, bar(wn[i], f.y ? 'var(--fault)' : 'var(--normal)')),
+      H('td', {}, d < 0 ? H('span', { class: 'pill ok' }, `좋아짐 ${d}`) : d > 0 ? H('span', { class: 'pill bad' }, `나빠짐 +${d}`) : '같음'),
+      H('td', { class: 'num' }, fmt(D.cv_prob_new[i], 3)), H('td', { class: 'small' }, errNote(f.name))])) });
+  m.append(H('div', { class: 'panel scroll' }, H('table', {}, [H('thead', {}, H('tr', {}, ['파일', '실제', '기존 최종 (+8.3k)', `규칙 없음 · ${CMP}`, `이 모델 · ${M.short}`, EFF, '새 모델 평균 확률', ''].map((t, i) => H('th', { class: i === 6 ? 'num' : '' }, t)))), bd])));
+  m.append(H('p', { class: 'small' }, `"${EFF}" = 같은 규칙 없는 배깅에서 '${CMP}' → '${M.short}'로 바꿨을 때 틀린 횟수의 변화.` + ' 기존 최종 열은 RF뷰어.html 의 기록(8.3k 규칙 포함)입니다. 평균 확률 = 20회 동안 평가 쪽에서 받은 배깅 확률의 평균.'));
+}
+const R83 = ['A002', 'A006', 'A010', 'A029', 'A030'];
+function errNote(n) { return R83.includes(n) ? '8.3k 규칙이 잡던 고장' : '' }
+
+// ---------------- val 판정 ----------------
+const setCur = {}, setFilter = {};
+function viewSet(m, key) {
+  const V = D.sets[key].files, thr = D.thr, nT = V.length, OLD_THR = D.sets[key].old_thr;
+  const chg = f => f.label !== f.old_label;
+  if (setCur[key] == null) setCur[key] = Math.max(0, V.findIndex(chg));
+  if (setFilter[key] == null) setFilter[key] = V.some(chg) ? 'changed' : 'fault';
+  let valCur = setCur[key]; const valFilter = setFilter[key];
+  const pick = i => { setCur[key] = i; render() };
+  const nF = V.filter(f => f.label).length, nOld = V.filter(f => f.old_label).length, nC = V.filter(chg).length;
+  m.append(H('h1', {}, `${key} 판정 — ${nT}개를 새 모델로`),
+    H('p', { class: 'lead' }, `TeamProject_${key} 의 ${nT}개를 새 모델(규칙 없음, ${M.short}, train 150개 전부로 학습)로 판정했습니다. ${key} 는 학습 · 피처 선택 · 임계값 어디에도 쓰지 않았습니다(라벨 없음). 고장 ${nF}개 · 정상 ${nT - nF}개 (기존 최종 RF 배깅 + 8.3k 는 고장 ${nOld}개), 판정이 바뀐 파일 ${nC}개.`));
+  if (V.some(f => f.old_rule83)) { const r = V.filter(f => f.old_rule83);
+    m.append(H('div', { class: 'callout warn', html: `<b>8.3k 규칙으로만 고장이던 파일</b>: ${r.map(f => `${f.name}(기존 RF 확률 ${fmt(f.old_prob, 2)} · 봉우리 돌출 ${fmt(f.P83, 2)} dec · 폭 ${fmt(f.W83, 0)} Hz) → 새 모델 확률 ${fmt(f.prob, 3)} → <b>${f.label ? '고장 유지' : '정상으로 바뀜'}</b>`).join(' · ')}. 규칙을 빼면 이런 8.3 kHz형 파일은 RF 확률만으로 판정됩니다.` })) }
+  m.append(H('h2', {}, '① 고장 확률 — 학습 150개(교차검증 평가 쪽 평균)와 val 40개'));
+  const W = 900, L = 90, R = 20, X = v => L + v * (W - L - R), rows = [['학습 정상 120', T.map((f, i) => ({ f, p: D.cv_prob_new[i] })).filter(o => !o.f.y)], ['학습 고장 30', T.map((f, i) => ({ f, p: D.cv_prob_new[i] })).filter(o => o.f.y)], [`${key} ${nT}`, V.map(f => ({ f, p: f.prob }))]], rh = 54, Hh = rows.length * rh + 34;
+  const svg = S('svg', { viewBox: `0 0 ${W} ${Hh}`, role: 'img', 'aria-label': '고장 확률 분포' });
+  for (let t = 0; t <= 1.001; t += .1) svg.append(S('line', { x1: X(t), x2: X(t), y1: 14, y2: Hh - 24, stroke: 'var(--grid)' }), S('text', { x: X(t), y: Hh - 8, 'text-anchor': 'middle' }, t.toFixed(1)));
+  svg.append(S('line', { x1: X(thr), x2: X(thr), y1: 14, y2: Hh - 24, stroke: 'var(--ink)', 'stroke-width': 1.5, 'stroke-dasharray': '5 3' }), S('text', { x: X(thr) + 5, y: 11, class: 'ink', 'font-size': 11 }, `임계값 ${fmt(thr, 3)}`));
+  rows.forEach(([t, pts], r) => {
+    const cy = 22 + r * rh + rh / 2; svg.append(S('text', { x: 4, y: cy + 4, class: 'ink', 'font-weight': 650, 'font-size': 12 }, t));
+    pts.forEach((o, k) => { const isV = r === 2, f = o.f, jit = (((k * 9301 + 49297) % 233280) / 233280 - .5) * (rh - 18), x = X(o.p), y = cy + jit, cur = isV && V.indexOf(f) === valCur;
+      const col = isV ? (f.label ? 'var(--fault)' : 'var(--normal)') : (f.y ? 'var(--fault)' : 'var(--normal)');
+      const c = isV && chg(f) ? S('path', { d: `M${x},${y - 6}L${x + 6},${y}L${x},${y + 6}L${x - 6},${y}Z`, fill: col, stroke: cur ? 'var(--ink)' : 'none', 'stroke-width': 2 })
+        : S('circle', { cx: x, cy: y, r: isV ? 5 : 3.2, fill: col, 'fill-opacity': isV ? .95 : .4, stroke: cur ? 'var(--ink)' : 'var(--surface)', 'stroke-width': cur ? 2.2 : 1 });
+      if (isV) { c.style.cursor = 'pointer'; hoverTip(c, `<b>${f.name}</b> → ${f.label ? '고장 (1)' : '정상 (0)'}<br>새 모델 확률 ${fmt(f.prob, 3)}<br>기존 최종 ${f.old_label ? '고장' : '정상'} (확률 ${fmt(f.old_prob, 3)}${f.old_rule83 ? ' · 8.3k 규칙' : ''})${chg(f) ? '<br><b>판정 바뀜</b>' : ''}`); c.addEventListener('click', () => { pick(V.indexOf(f)) }) }
+      else hoverTip(c, `${f.name} · ${f.y ? '고장' : '정상'}<br>평균 확률 ${fmt(o.p, 3)}`);
+      svg.append(c) });
+  });
+  m.append(H('div', { class: 'panel scroll' }, svg));
+  m.append(H('p', { class: 'small' }, `◆ = 기존 최종과 판정이 바뀐 파일. 학습 쪽 점은 교차검증 20회 동안 평가 쪽에서 받은 확률의 평균이라, 150개 전부로 정한 임계값 ${fmt(thr, 3)}와 기준이 조금 다릅니다(참고용). 점을 누르면 아래에 그 파일이 나옵니다.`));
+  // 기존 vs 새 표
+  m.append(H('h2', {}, '② 기존 최종과 비교'));
+  const cb = H('tbody');
+  V.filter(chg).concat(V.filter(f => !chg(f) && Math.abs(f.prob - thr) < .05)).forEach(f => {
+    const tr = H('tr', { class: 'click', onclick: () => { pick(V.indexOf(f)) } }, [H('td', { style: 'font-family:var(--mono)' }, f.name),
+      H('td', {}, H('span', { class: 'pill ' + (f.old_label ? 'f' : 'n') }, f.old_label ? '고장' : '정상')), H('td', { class: 'num' }, fmt(f.old_prob, 3) + (f.old_rule83 ? ' · 8.3k' : '')),
+      H('td', {}, H('span', { class: 'pill ' + (f.label ? 'f' : 'n') }, f.label ? '고장' : '정상')), H('td', { class: 'num' }, fmt(f.prob, 3)),
+      H('td', {}, chg(f) ? H('span', { class: 'pill bad' }, '바뀜') : '경계 ±0.05')]); cb.append(tr) });
+  m.append(H('div', { class: 'panel scroll' }, H('table', {}, [H('thead', {}, H('tr', {}, ['파일', '기존 판정', `기존 확률 (임계 ${fmt(OLD_THR, 3)})`, '새 판정', `새 확률 (임계 ${fmt(thr, 3)})`, ''].map((t, i) => H('th', { class: i === 2 || i === 4 ? 'num' : '' }, t)))), cb])));
+  m.append(H('p', { class: 'small' }, '판정이 바뀐 파일과, 바뀌지 않았지만 새 임계값 ±0.05 안에 있는 경계 파일입니다. val 라벨이 없어 어느 쪽이 맞는지는 이 화면으로 알 수 없습니다.'));
+  // 파일 고르기
+  m.append(H('h2', {}, '③ 파일 한 개씩 — 왜 이렇게 판정했나'));
+  const tb = H('div', { class: 'toolbar' });
+  [['changed', `판정 바뀜 ${nC}`], ['fault', `고장 판정 ${nF}`], ['all', `전체 ${nT}`]].forEach(([k, l]) => tb.append(H('button', { 'aria-pressed': valFilter === k, onclick: () => { setFilter[key] = k; render() } }, l)));
+  m.append(tb);
+  const list = H('div', { class: 'flist panel' });
+  V.forEach((f, i) => { if (valFilter === 'changed' && !chg(f)) return; if (valFilter === 'fault' && !f.label) return;
+    list.append(H('button', { class: (f.label ? 'f' : 'n') + (i === valCur ? ' cur' : '') + (chg(f) ? ' chg' : ''), onclick: () => { pick(i) } }, `${f.name.replace(/^(val|test)_/, '')} · ${fmt(f.prob, 2)}`)) });
+  if (!list.children.length) list.append(H('span', { class: 'small' }, '해당 파일 없음'));
+  m.append(list);
+  valFile(m, V[valCur], OLD_THR);
+}
+let psdBand = null;
+function getPsdBand() {
+  if (psdBand) return psdBand; const nb = T[0].psd.length, nIdx = T.map((f, i) => f.y ? -1 : i).filter(i => i >= 0);
+  psdBand = { lo: [], md: [], hi: [] };
+  for (let b = 0; b < nb; b++) { const v = nIdx.map(i => T[i].psd[b]); psdBand.lo.push(quant(v, .05)); psdBand.md.push(quant(v, .5)); psdBand.hi.push(quant(v, .95)) }
+  return psdBand;
+}
+function probBar(p, thr) {
+  const W = 420, svg = S('svg', { viewBox: `0 0 ${W} 40`, role: 'img', 'aria-label': `확률 ${fmt(p, 3)}` }), X = v => 10 + v * (W - 20);
+  svg.append(S('rect', { x: X(0), y: 12, width: X(1) - X(0), height: 10, rx: 5, fill: 'var(--grid)' }), S('rect', { x: X(0), y: 12, width: X(p) - X(0), height: 10, rx: 5, fill: p >= thr ? 'var(--fault)' : 'var(--normal)' }));
+  svg.append(S('line', { x1: X(thr), x2: X(thr), y1: 6, y2: 28, stroke: 'var(--ink)', 'stroke-width': 1.5 }), S('text', { x: X(thr), y: 38, 'text-anchor': 'middle' }, `임계값 ${fmt(thr, 3)}`));
+  for (const t of [0, 1]) svg.append(S('text', { x: X(t), y: 38, 'text-anchor': 'middle' }, t));
+  return svg;
+}
+function valFile(m, f, OLD_THR) {
+  const thr = D.thr, chg = f.label !== f.old_label;
+  m.append(H('h2', {}, [`${f.name} `, H('span', { class: 'pill ' + (f.label ? 'f' : 'n') }, f.label ? '새 판정: 고장 (1)' : '새 판정: 정상 (0)'),
+    H('span', { class: 'pill ' + (f.old_label ? 'f' : 'n'), style: 'margin-left:6px;opacity:.7' }, `기존: ${f.old_label ? '고장' : '정상'}${f.old_rule83 ? ' (8.3k)' : ''}`), chg ? H('span', { class: 'pill bad', style: 'margin-left:6px' }, '판정 바뀜') : null]));
+  const ks = Object.keys(f.contrib).filter(k => Math.abs(f.contrib[k]) > 1e-6).sort((a, b) => Math.abs(f.contrib[b]) - Math.abs(f.contrib[a]));
+  const up = ks.filter(k => f.contrib[k] > 0), upS = up.reduce((s, k) => s + f.contrib[k], 0), dnS = ks.filter(k => f.contrib[k] < 0).reduce((s, k) => s + f.contrib[k], 0);
+  const newUp = D.new.filter(k => (f.contrib[k] || 0) > .005), newDn = D.new.filter(k => (f.contrib[k] || 0) < -.005);
+  let why = `<b>${f.label ? '고장' : '정상'}으로 판정한 이유</b>: 출발점 ${fmt(D.bias, 2)}(고장 · 정상에 같은 무게, 정보 없을 때 0.5)에서 고장 쪽으로 +${fmt(upS, 2)}, 정상 쪽으로 −${fmt(-dnS, 2)} 움직여 ${fmt(f.prob, 3)}가 됐고, 임계값 ${fmt(thr, 3)} ${f.prob >= thr ? '이상이라 고장' : '미만이라 정상'}입니다. `;
+  if (up.length) why += `가장 많이 올린 피처: ${up.slice(0, 3).map(k => `<b>${k}</b>(+${fmt(f.contrib[k], 2)})`).join(' · ')}. `;
+  if (newUp.length || newDn.length) why += `새 피처는 ${[...newUp.map(k => `${k} +${fmt(f.contrib[k], 2)}`), ...newDn.map(k => `${k} ${fmt(f.contrib[k], 2)}`)].join(' · ')}.`;
+  if (f.old_rule83) why += ` <b>기존에는 8.3k 규칙(돌출 ${fmt(f.P83, 2)} dec · 폭 ${fmt(f.W83, 0)} Hz)으로 고장</b>이었고, 규칙을 뺀 새 모델에서는 확률만 봅니다.`;
+  m.append(H('div', { class: 'callout' + (chg ? ' warn' : ''), html: why }));
+  m.append(H('div', { class: 'grid2' }, [
+    H('div', { class: 'panel' }, [H('div', { class: 'small' }, '판정'), probBar(f.prob, thr),
+      H('dl', { class: 'kv', style: 'margin-top:8px' }, [H('dt', {}, '새 모델 확률'), H('dd', {}, `${fmt(f.prob, 3)} · 임계값 ${fmt(thr, 3)}`),
+        H('dt', {}, '기존 최종'), H('dd', {}, `RF 확률 ${fmt(f.old_prob, 3)} (임계 ${fmt(OLD_THR, 3)}) · 8.3k 규칙 ${f.old_rule83 ? '켜짐' : '꺼짐'} → ${f.old_label ? '고장' : '정상'}`),
+        H('dt', {}, '8.3 kHz 봉우리'), H('dd', {}, `돌출 ${fmt(f.P83, 2)} dec · 폭 ${fmt(f.W83, 0)} Hz (새 모델은 안 씀)`),
+        ...D.new.map(k => [H('dt', {}, k), H('dd', {}, `${f.vals[k] == null ? '–' : (+f.vals[k]).toPrecision(3)} · 학습 정상 중 ${pctNormal(k, f.vals[k])}`)]).flat()])]),
+    H('div', { class: 'panel' }, [H('div', { class: 'small' }, '충격 울림 — 충격 하나 = 점 (가로 = 시각, 세로 = 직후 8 ms 주 주파수, 크기 = 충격 세기). 주황 띠 = H8 이 세는 2–4 kHz'), ringPlot(f)])]));
+  m.append(H('h3', {}, '어떤 피처가 확률을 올렸나 — RF 10개 × 나무 300그루의 분기별 기여를 피처마다 더한 값'));
+  const W = 900, rh = 26, Lb = 330, C = 610, Hh = (ks.length + 1) * rh + 30, mx = Math.max(.05, ...ks.map(k => Math.abs(f.contrib[k]))), sx = v => v / mx * 200;
+  const svg = S('svg', { viewBox: `0 0 ${W} ${Hh}`, role: 'img', 'aria-label': '피처별 확률 기여도' });
+  svg.append(S('line', { x1: C, x2: C, y1: 4, y2: Hh - 22, stroke: 'var(--axis)' }));
+  svg.append(S('text', { x: Lb - 10, y: 18, 'text-anchor': 'end', class: 'ink2', 'font-size': 11.5 }, `출발점 ${fmt(D.bias, 2)} → 합 ${upS + dnS >= 0 ? '+' : ''}${fmt(upS + dnS, 2)} → 확률 ${fmt(f.prob, 2)}`));
+  ks.forEach((k, r) => {
+    const y = 34 + r * rh, v = f.contrib[k], w = Math.max(1.5, Math.abs(sx(v))), nw = isNew(k);
+    svg.append(S('text', { x: Lb - 10, y: y + 4, 'text-anchor': 'end', class: 'ink', 'font-size': 12, 'font-weight': nw ? 700 : 400 }, `${nw ? '★ ' : ''}${k} · ${lab(k)}`.slice(0, 44)));
+    svg.append(S('text', { x: 8, y: y + 4, class: 'ink2', 'font-size': 11 }, grp(k)));
+    svg.append(S('rect', { x: v >= 0 ? C : C - w, y: y - 8, width: w, height: 16, rx: 3, fill: v >= 0 ? 'var(--fault)' : 'var(--normal)' }));
+    svg.append(S('text', { x: v >= 0 ? C + w + 6 : C - w - 6, y: y + 4, 'text-anchor': v >= 0 ? 'start' : 'end', class: 'ink2', 'font-size': 11 }, `${v >= 0 ? '+' : ''}${fmt(v, 3)}`));
+    const pc = pctNum(k, f.vals[k]); if (pc != null) svg.append(S('text', { x: W - 6, y: y + 4, 'text-anchor': 'end', class: pc >= 95 ? 'ink' : 'ink2', 'font-size': 11, 'font-weight': pc >= 95 ? 650 : 400 }, `정상보다 고장 쪽 ${pc.toFixed(0)}%`));
+  });
+  svg.append(S('text', { x: C - 8, y: Hh - 6, 'text-anchor': 'end', class: 'ink2', 'font-size': 11 }, '← 정상 쪽으로 내림'), S('text', { x: C + 8, y: Hh - 6, class: 'ink2', 'font-size': 11 }, '고장 쪽으로 올림 →'));
+  m.append(H('div', { class: 'panel scroll' }, svg));
+  m.append(H('p', { class: 'small' }, '★ = 새 피처. 막대 = 그 피처가 이 파일의 고장 확률을 올린(주황) · 내린(파랑) 몫. 출발점 + 막대 전부의 합 = 확률. 오른쪽 % = 이 파일의 피처 값이 학습 정상 120개 중 몇 %보다 고장 쪽인가(95% 이상이면 굵게).'));
+  m.append(H('div', { class: 'grid2', style: 'margin-top:14px' }, [
+    H('div', { class: 'panel' }, [H('div', { class: 'small' }, 'PSD (log₁₀) — 파란 띠 = 학습 정상 120개 5–95%, 주황 칸 = 2–4 kHz(H8 · H13) · 점선 칸 = 1–2 kHz(H3)'), psdPlot(f)]),
+    H('div', { class: 'panel' }, [H('div', { class: 'small' }, '2초 파형 (200 Hz 고역통과, 5 ms마다 최대 |진폭|, 단위 g)'), envPlot(f)])]));
+  m.append(H('h3', {}, `이 파일의 특징 — 이 모델이 쓰는 피처 ${D.used.length}개, 학습 정상 범위 대비 위치`));
+  featPanel(m, f.vals, f.label === 1);
+}
+function pctNum(k, vv) {
+  const vals = D.vals[k]; if (!vals || vv == null) return null;
+  const n = vals.filter((v, j) => !Y[j] && v != null), a = vals.filter((v, j) => Y[j] && v != null); if (!n.length) return null;
+  const up = quant(a, .5) >= quant(n, .5); return n.filter(u => up ? u < vv : u > vv).length / n.length * 100;
+}
+function pctNormal(k, vv) { const p = pctNum(k, vv); return p == null ? '–' : `${p.toFixed(0)}%보다 고장 쪽` }
+function ringPlot(f) {
+  const W = 440, Hh = 230, L = 36, R = 10, Tp = 8, Bt = 26, X = t => L + t / 2 * (W - L - R), Yf = k => Tp + (12 - k) / 12 * (Hh - Tp - Bt);
+  const svg = S('svg', { viewBox: `0 0 ${W} ${Hh}`, role: 'img', 'aria-label': '충격 울림 주파수' });
+  svg.append(S('rect', { x: L, y: Yf(4), width: W - L - R, height: Yf(2) - Yf(4), fill: 'var(--band-f)' }));
+  for (const k of [0, 2, 4, 6, 8, 10, 12]) svg.append(S('line', { x1: L, x2: W - R, y1: Yf(k), y2: Yf(k), stroke: 'var(--grid)' }), S('text', { x: L - 6, y: Yf(k) + 4, 'text-anchor': 'end' }, k + (k === 12 ? 'k' : '')));
+  for (const t of [0, .5, 1, 1.5, 2]) svg.append(S('text', { x: X(t), y: Hh - 8, 'text-anchor': 'middle' }, t + ' s'));
+  const mxA = Math.max(10, ...f.ring.map(r => r[2]));
+  f.ring.forEach(([t, k, a]) => { const c = S('circle', { cx: X(t), cy: Yf(k), r: 2.5 + 5 * Math.sqrt(a / mxA), fill: k >= 2 && k < 4 ? 'var(--fault)' : 'var(--muted)', 'fill-opacity': .75 }); hoverTip(c, `${fmt(t, 3)} s · 울림 ${fmt(k, 2)} kHz · 세기 ${fmt(a, 1)}σ`); svg.append(c) });
+  if (!f.ring.length) svg.append(S('text', { x: W / 2, y: Hh / 2, 'text-anchor': 'middle', class: 'ink2' }, '검출된 충격 없음'));
+  const n = f.ring.length, k24 = f.ring.filter(r => r[1] >= 2 && r[1] < 4).length;
+  svg.append(S('text', { x: W - R, y: Tp + 12, 'text-anchor': 'end', class: 'ink' }, `충격 ${n}개 · 2–4 kHz ${k24}개`));
+  return svg;
+}
+function psdPlot(f) {
+  const W = 520, Hh = 230, L = 40, R = 10, Tp = 10, Bt = 26, p = f.psd, band = getPsdBand(), fr = p.map((_, b) => b * 50 + 25);
+  const lo = Math.min(...band.lo, ...p), hi = Math.max(...band.hi, ...p), X = v => L + v / 12500 * (W - L - R), Yv = v => Tp + (hi - v) / (hi - lo) * (Hh - Tp - Bt);
+  const svg = S('svg', { viewBox: `0 0 ${W} ${Hh}`, role: 'img', 'aria-label': `${f.name} PSD` });
+  svg.append(S('rect', { x: X(2000), y: Tp, width: X(4000) - X(2000), height: Hh - Tp - Bt, fill: 'var(--fault)', 'fill-opacity': .14 }), S('rect', { x: X(1000), y: Tp, width: X(2000) - X(1000), height: Hh - Tp - Bt, fill: 'none', stroke: 'var(--fault)', 'stroke-dasharray': '3 3', 'stroke-opacity': .6 }));
+  for (let k = 0; k <= 12; k += 2) svg.append(S('line', { x1: X(k * 1000), x2: X(k * 1000), y1: Tp, y2: Hh - Bt, stroke: 'var(--grid)', 'stroke-opacity': .7 }), S('text', { x: X(k * 1000), y: Hh - 8, 'text-anchor': 'middle' }, k + (k === 12 ? ' kHz' : '')));
+  for (let v = Math.ceil(lo); v <= hi; v += 2) svg.append(S('text', { x: L - 6, y: Yv(v) + 4, 'text-anchor': 'end' }, v));
+  let d = ''; fr.forEach((x, b) => d += (b ? 'L' : 'M') + X(x) + ',' + Yv(band.hi[b])); for (let b = fr.length - 1; b >= 0; b--) d += 'L' + X(fr[b]) + ',' + Yv(band.lo[b]);
+  svg.append(S('path', { d: d + 'Z', fill: 'var(--band)' }));
+  let dp = ''; fr.forEach((x, b) => dp += (b ? 'L' : 'M') + X(x).toFixed(1) + ',' + Yv(p[b]).toFixed(1)); svg.append(S('path', { d: dp, fill: 'none', stroke: f.label ? 'var(--fault)' : 'var(--normal)', 'stroke-width': 1.5 }));
+  return svg;
+}
+function envPlot(f) {
+  const W = 520, Hh = 230, L = 46, R = 10, Tp = 10, Bt = 26, e = f.env, n = e.length, mx = Math.max(...e) * 1.05 || 1, X = k => L + k / (n - 1) * (W - L - R), Yv = v => Tp + (mx - v) / mx * (Hh - Tp - Bt);
+  const svg = S('svg', { viewBox: `0 0 ${W} ${Hh}`, role: 'img', 'aria-label': `${f.name} 파형` });
+  for (const t of [0, .5, 1, 1.5, 2]) svg.append(S('text', { x: L + t / 2 * (W - L - R), y: Hh - 8, 'text-anchor': 'middle' }, t + ' s'));
+  svg.append(S('text', { x: L - 6, y: Yv(mx / 1.05) + 4, 'text-anchor': 'end' }, (mx / 1.05).toPrecision(2)), S('line', { x1: L, x2: W - R, y1: Yv(0), y2: Yv(0), stroke: 'var(--axis)' }));
+  let d = `M${X(0)},${Yv(0)}`; e.forEach((v, k) => d += `L${X(k).toFixed(1)},${Yv(v).toFixed(1)}`); d += `L${X(n - 1)},${Yv(0)}Z`;
+  svg.append(S('path', { d, fill: f.label ? 'var(--fault)' : 'var(--normal)', 'fill-opacity': .55, stroke: 'none' }));
+  return svg;
+}
+
+// ---------------- 물리 묶음 (기존 RF뷰어와 같은 분류 + 새 울림 피처) ----------------
+const PHYS = {
+  b25_5_segk: '충격 반복', D_segk: '충격 반복', A_segk: '충격 반복', I_density: '충격 반복', D_nimp: '충격 반복',
+  b25_5_kurt: '충격성', SK_200_3k: '충격성', A_kurt: '충격성',
+  R_frac_2_5k: '울림 주파수', R_ring_25_58: '울림 주파수', R_ring_811_58: '울림 주파수', R_811_over_25: '울림 주파수', R_811_over_58: '울림 주파수',
+  'H8_ring_2-4k': '울림 2–4 kHz (새)', 'H13_share_2-4k': '울림 2–4 kHz (새)',
+  AR_resid: '정상 이탈'
+};
+const PHYS_DESC = {
+  '충격 반복': '헐거운 부품이 여러 번 부딪힘 — 충격이 여러 구간에서 반복되는가',
+  '충격성': '뾰족한 순간 충격이 있는가',
+  '울림 주파수': '충격 뒤 어느 주파수로 울리나 — 헐거우면(강성↓) 2–5 kHz, 정상은 5–8 kHz',
+  '울림 2–4 kHz (새)': '이번에 더한 울림 피처 2개 — 뽑기와 상관없이 항상 들어감',
+  '정상 이탈': '정상 패턴으로 예측이 안 되는 성분'
+};
+const physOf = k => PHYS[k] || '기타';
+const PHYS_ORDER = ['충격 반복', '충격성', '울림 주파수', '울림 2–4 kHz (새)', '정상 이탈', '기타'];
+
+// ---------------- 방식 흐름 · 울림 피처 ----------------
+function step(t, d, hl) { return H('div', { class: 'panel', style: `flex:1 1 150px;min-width:0;padding:10px 12px${hl ? ';border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)' : ''}` }, [H('div', { style: 'font-weight:650;font-size:13px' }, t), H('div', { class: 'small', style: 'margin-top:2px;color:var(--ink-2)', html: d })]) }
+function arrow() { return H('div', { 'aria-hidden': 'true', style: 'align-self:center;color:var(--muted);font-size:18px;flex:0 0 auto' }, '→') }
+function flowRow(items) { const out = []; items.forEach((it, i) => { if (i) out.push(arrow()); out.push(step(...it)) }); return H('div', { style: 'display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;margin:8px 0' }, out) }
+function viewFlow(m) {
+  if (!NNEW) { m.append(H('h1', {}, '방식 흐름'), H('p', { class: 'lead' }, '이 뷰어의 모델은 새 피처가 없습니다. 방식 흐름은 10+2 뷰어(모델뷰어.html)를 보세요.')); return }
+  m.append(H('h1', {}, '방식 흐름 — 신호 한 개가 판정이 되기까지'),
+    H('p', { class: 'lead' }, `2초짜리 진동 신호에서 고장 흔적(반복되는 충격 · 충격 뒤 울림의 주파수)을 꺼내 피처로 만들고, 학습 파일을 80%씩 10번 뽑아 만든 랜덤 포레스트 10개의 확률을 평균해 임계값 ${fmt(D.thr, 3)} 과 비교합니다. 기존 최종 모델과 다른 곳은 두 군데 — 8.3k 규칙을 뺐고, 2–4 kHz 울림 피처 2개를 항상 넣습니다.`));
+  m.append(H('h2', {}, '① 전처리 → 피처 (파일마다 따로 · 라벨 안 씀)'));
+  m.append(flowRow([
+    ['신호', '2초 · 25 kHz = 50,000점. 평균 제거'],
+    ['필터', '10 Hz · 200 Hz 고역통과(버터워스 4차, 앞뒤로 두 번 → 위상 지연 없음) · 양끝 20 ms 자름 · 대역 필터 5개 (1–2.5 · <b>2.5–5</b> · 5–8 · 8–11 · 11–12.4 kHz)'],
+    ['AR(40) 백색화', '앞 40점으로 예측되는 성분(공진 · 규칙 진동)을 빼고 남은 "갑작스러운" 성분 → 충격이 또렷해짐'],
+    ['충격 검출', '백색화 신호가 바탕의 8배를 넘는 점(10 ms 간격 이상) = 충격. 충격 수 · 간격 · 크기'],
+    ['울림', '충격 뒤 짧은 구간을 FFT → 어느 주파수로 우는가. 정상은 5–8 kHz, 헐거우면 2–5 kHz']]));
+  m.append(flowRow([
+    ['피처 32개 (기존)', '충격 반복(구간 첨도 · 충격 밀도 · 충격 수) · 충격성(첨도 · 스펙트럼 첨도) · 울림 주파수(2–5k 비율 · 대역 비) · 정상 이탈(AR 잔차) 등'],
+    ['+ 울림 피처 2개 (새)', '<b>H8</b> 충격 직후 8 ms 가 2–4 kHz 로 우는 비율(보정) · <b>H13</b> 2–4 kHz 에너지 비중 — 아래 ③', true]]));
+  m.append(H('p', { class: 'small' }, '학습 데이터 전체를 보고 정하는 값(AR 잔차 기준 계수 · 결측 대체 중앙값 · H8 보정 기준 p0)은 모두 학습 파일로만 정합니다. 그래서 val · test 의 정보가 섞이지 않습니다.'));
+  m.append(H('h2', {}, '② 학습 → 판정 (train 150개로만)'));
+  m.append(flowRow([
+    ['80% 뽑기 × 10번', '정상 · 고장을 각각 80%씩 층화 · 비복원으로 뽑음. 뽑을 때마다 아래를 새로', true],
+    ['피처 10개 선택', '그 80% 로만: AUC 순 → 이미 고른 것과 |r| > 0.85 면 건너뜀 → VIF > 10 이면 뺌 → 상위 10개'],
+    ['+ H8 · H13 고정', '선택을 거치지 않고 항상 추가 → <b>12개</b>', true],
+    ['랜덤 포레스트', '300그루 · 잎 최소 2 · 정상 120 : 고장 30 을 같은 무게로(균형 가중) → 고장 확률'],
+    ['확률 평균', 'RF 10개의 고장 확률을 평균 (뽑기 운이 상쇄됨)']]));
+  m.append(flowRow([
+    ['임계값', `학습 150개 안쪽 5-fold 로 낸 OOF 확률에서 F2 가 최고점 −0.02 이내인 임계값 구간의 가운데 → <b>${fmt(D.thr, 3)}</b>. 시드가 고정이라 같은 train 이면 항상 같음`, true],
+    ['판정', `평균 확률 ≥ ${fmt(D.thr, 3)} → 고장 (1), 아니면 정상 (0)`],
+    ['✕ 8.3k 규칙 — 뺌', '기존 최종은 8.20–8.45 kHz 봉우리(돌출 ≥ 0.75 · 폭 ≥ 150 Hz)면 확률과 상관없이 고장이었음. 이 모델은 쓰지 않음 → A002 같은 8.3 kHz형 고장은 놓침']]));
+  m.append(H('p', { class: 'small' }, 'F2 는 고장을 놓치는 것을 오경보보다 약 4배 무겁게 칩니다. 그래서 임계값이 0.5 보다 낮게 정해지고, 애매한 파일은 고장 쪽으로 갑니다.'));
+
+  // ③ 울림 피처 2개
+  m.append(H('h2', {}, '③ 새로 더한 울림 피처 2개 — 왜 · 어떻게'));
+  m.append(H('div', { class: 'callout', html: '<b>왜 2–4 kHz 인가</b> — 부품이 헐거워지면 그 부분의 강성이 낮아져, 충격 뒤 울림의 주파수가 내려갑니다. 팀 울림 분석(train 150개, 충격 1,592개)에서 충격 뒤 주 울림이 <b>2–4.5 kHz 인 충격은 정상 5% · 고장 20%</b>, 정상 대역 5.5–7.75 kHz 는 정상 56% · 고장 8% 였습니다. 기존 피처 R_frac_2_5k 도 이 정보를 보지만 "큰 충격 20개 · 12 ms · 2–5 kHz" 로만 봐서, 모든 충격을 짧게 보는 H8 과 파일 전체 에너지를 보는 H13 을 더했습니다.' }));
+  const h8 = D.vals['H8_ring_2-4k'] || [], h13 = D.vals['H13_share_2-4k'] || [];
+  const med = (v, c) => quant(v.filter((_, i) => Y[i] === c), .5);
+  const tb = H('tbody');
+  [['H8_ring_2-4k', h8, ['기존 충격 검출의 <b>모든 충격</b>마다 직후 <b>8 ms (200점)</b> 를 자름', '1024점 FFT 로 1–12 kHz 에서 가장 센 주파수를 찾음', '그 주파수가 2–4 kHz 인 충격 수 k ÷ 충격 수 n',
+    '<b>보정</b>: (k + 5·p0) ÷ (n + 5). p0 = 학습 정상 파일 전체의 2–4 kHz 충격 비율 → 충격이 1–2개뿐인 파일이 우연히 0 이나 1 이 되지 않게 정상 쪽으로 당김 (충격 5개 몫)'], 3],
+   ['H13_share_2-4k', h13, ['10 Hz 고역통과 신호 전체 2초의 Welch PSD (4096점)', '2–4 kHz 에너지 ÷ 1–11 kHz 에너지', '상용로그 (log₁₀)'], 3]].forEach(([k, v, steps]) => {
+    const near = (D.near[k] || []).slice(0, 2).map(([c, r]) => `${c} ${r >= 0 ? '+' : ''}${fmt(r, 2)}`).join(' · ');
+    tb.append(H('tr', {}, [H('td', { style: 'font-family:var(--mono);white-space:nowrap;font-weight:650' }, k),
+      H('td', { html: '<ol style="margin:0;padding-left:18px">' + steps.map(s => `<li>${s}</li>`).join('') + '</ol>' }),
+      H('td', { class: 'num' }, `${fmt(med(v, 0), 3)}`), H('td', { class: 'num' }, `${fmt(med(v, 1), 3)}`),
+      H('td', { class: 'num' }, fmt(D.aucs[k], 3)), H('td', { class: 'small' }, near)]));
+  });
+  m.append(H('div', { class: 'panel scroll' }, H('table', {}, [H('thead', {}, H('tr', {}, ['피처', '계산 순서', '정상 중앙', '고장 중앙', 'AUC (train)', '가장 비슷한 기존 피처 (상관)'].map((t, i) => H('th', { class: i >= 2 && i <= 4 ? 'num' : '' }, t)))), tb])));
+  m.append(H('p', { class: 'small' }, '정상 · 고장 중앙 · AUC = train 150개 전체로 본 설명용 값. 분포 그림은 "새 피처" 탭.'));
+  const pr = paired(B.f2, N.f2);
+  m.append(H('div', { class: 'grid2' }, [
+    H('div', { class: 'panel' }, [H('div', { style: 'font-weight:650' }, '넣어서 달라진 것 (train · 같은 분할 20회)'), H('div', { class: 'small', html:
+      `· F2 ${fmt(mean(B.f2))} → <b>${fmt(mean(N.f2))}</b> (반복별 좋아짐 ${pr.up} · 같음 ${pr.eq} · 나빠짐 ${pr.dn})<br>· 놓친 고장 ${fmt(mean(B.miss), 2)} → <b>${fmt(mean(N.miss), 2)}</b> / 회 — A015 · A022 를 더 이상 놓치지 않음<br>· 오경보 ${fmt(mean(B.fa), 2)} → <b>${fmt(mean(N.fa), 2)}</b> / 회 — N039 · N106 · N055 가 고장 쪽으로 끌려옴<br>· 기준 = 같은 배깅 · 규칙 없음 · 32개 중 10개` })]),
+    H('div', { class: 'panel' }, [H('div', { style: 'font-weight:650' }, '주의할 점'), H('div', { class: 'small', html:
+      '· H8 · H13 은 train(과 val) 분석을 보고 고른 피처 → CV 점수가 약간 낙관적일 수 있고, 깨끗한 시험은 test 뿐<br>· H8 은 설명을 바탕으로 직접 구현한 버전 — 동훈 님 EXP-062 의 H8(축소, 다른 충격 검출 · 감쇠 사인파 사전 · 보정 3)과 계산이 다름 (train AUC 0.775 vs 팀 표 0.86)<br>· 고정 피처라 약하거나 기존 피처와 겹쳐도 모델이 항상 씀<br>· 8.3k 규칙을 뺀 비용: CV F2 0.956 → 0.929' })])]));
+
+  // ④ 피처 표
+  m.append(H('h2', {}, `④ 이 모델이 쓰는 피처 — 최종 모델(150개 전부) 뽑기 10번에서 쓴 ${D.used.length}개`));
+  const ft = H('tbody');
+  PHYS_ORDER.forEach(g => {
+    const ks = D.used.filter(k => physOf(k) === g).sort((a, b) => (D.sel_final[b] - D.sel_final[a]) || ((N.sel[b] || 0) - (N.sel[a] || 0)));
+    ks.forEach((k, i) => ft.append(H('tr', {}, [
+      i === 0 ? H('td', { rowspan: ks.length, style: 'background:var(--accent-wash);min-width:150px' }, [H('div', { style: 'font-weight:650' }, g), H('div', { class: 'small' }, PHYS_DESC[g] || '')]) : null,
+      H('td', { style: 'font-family:var(--mono);white-space:nowrap;' + (isNew(k) ? 'font-weight:700' : '') }, (isNew(k) ? '★ ' : '') + k),
+      H('td', {}, [H('div', {}, lab(k)), H('div', { class: 'small' }, (D.labels[k] || {}).desc || '')]),
+      H('td', { class: 'num' }, fmt(Math.max(D.aucs[k] ?? .5, 1 - (D.aucs[k] ?? .5)), 2)),
+      H('td', { class: 'num' }, FORCED.includes(k) ? '10/10 (고정)' : `${D.sel_final[k]}/10`),
+      H('td', { class: 'num' }, `${fmt((N.sel[k] || 0) * 100, 0)}%`)])));
+  });
+  m.append(H('div', { class: 'panel scroll' }, H('table', {}, [H('thead', {}, H('tr', {}, ['물리 의미', '피처', '무엇을 재나', 'AUC', '최종 모델 뽑기 10번 중', '교차검증 뽑기 1000번 중'].map((t, i) => H('th', { class: i >= 3 ? 'num' : '' }, t)))), ft])));
+  m.append(H('p', { class: 'small' }, 'AUC = 그 피처 하나로 정상 · 고장을 가르는 정도(0.5 = 못 가름, 1 = 완벽, 방향 무관하게 표시). 뽑기 횟수가 높을수록 데이터가 바뀌어도 꾸준히 쓰이는 피처입니다.'));
+}
+
+// ---------------- 파일 특징 (피처마다 정상 범위 대비 위치) ----------------
+function pctFault(k, vv) {
+  const vals = D.vals[k]; if (!vals || vv == null) return null;
+  const n = vals.filter((v, j) => !Y[j] && v != null), a = vals.filter((v, j) => Y[j] && v != null);
+  const up = quant(a, .5) >= quant(n, .5); return a.filter(u => up ? u < vv : u > vv).length / a.length * 100;
+}
+function featPanel(m, vals, isFault) {
+  const keys = D.used.filter(k => vals[k] != null);
+  const rows = keys.map(k => ({ k, v: vals[k], pN: pctNum(k, vals[k]), pF: pctFault(k, vals[k]), g: physOf(k) })).filter(r => r.pN != null);
+  rows.forEach(r => r.lvl = r.pN >= 95 ? 2 : r.pN >= 85 ? 1 : 0);
+  const hot = rows.filter(r => r.lvl), byG = g => hot.filter(r => r.g === g).length;
+  const gs = PHYS_ORDER.filter(g => byG(g)).map(g => `${g} ${byG(g)}개`).join(' · ');
+  m.append(H('div', { class: 'callout', html: hot.length
+    ? `<b>이 파일의 특징 — 고장처럼 보이는 피처 ${hot.length} / ${rows.length}개</b> (${gs}). 정상 상위 5% 밖 ${rows.filter(r => r.lvl === 2).length}개 · 상위 15% 안 ${rows.filter(r => r.lvl === 1).length}개.`
+    : `<b>이 파일의 특징 — 모든 피처가 정상 범위</b>입니다(고장처럼 보이는 피처 없음).` }));
+  // 위치 그림
+  const W = 900, rh = 30, L = 330, R = 80, Hh = rows.length * rh + 12;
+  const svg = S('svg', { viewBox: `0 0 ${W} ${Hh}`, role: 'img', 'aria-label': '피처별 정상 범위 대비 위치' });
+  rows.forEach((r, i) => {
+    const all = D.vals[r.k].filter(x => x != null), nv = D.vals[r.k].filter((x, j) => !Y[j] && x != null);
+    let lo = Math.min(...all, r.v), hi = Math.max(...all, r.v); if (hi === lo) hi = lo + 1;
+    const X = x => L + (x - lo) / (hi - lo) * (W - L - R), y = 8 + i * rh, b = [quant(nv, .05), quant(nv, .5), quant(nv, .95)];
+    svg.append(S('text', { x: L - 10, y: y + 14, 'text-anchor': 'end', class: isNew(r.k) ? 'ink' : 'ink2', 'font-weight': isNew(r.k) ? 700 : 400 }, `${isNew(r.k) ? '★ ' : ''}${r.k} · ${lab(r.k)}`.slice(0, 46)));
+    svg.append(S('line', { x1: L, x2: W - R, y1: y + 10, y2: y + 10, stroke: 'var(--grid)' }), S('rect', { x: X(b[0]), y: y + 4, width: Math.max(1, X(b[2]) - X(b[0])), height: 12, rx: 3, fill: 'var(--band)' }), S('line', { x1: X(b[1]), x2: X(b[1]), y1: y + 2, y2: y + 18, stroke: 'var(--normal)' }));
+    const c = S('circle', { cx: X(r.v), cy: y + 10, r: 5.5, fill: isFault ? 'var(--fault)' : 'var(--normal)', stroke: 'var(--surface)', 'stroke-width': 2 });
+    hoverTip(c, `${r.k} = ${(+r.v).toPrecision(4)}<br>정상 5–95%: ${(+b[0]).toPrecision(3)} ~ ${(+b[2]).toPrecision(3)}<br>정상 ${r.pN.toFixed(0)}%보다 고장 쪽`); svg.append(c);
+    svg.append(S('text', { x: W - R + 8, y: y + 14, class: r.lvl === 2 ? 'ink' : 'ink2', 'font-weight': r.lvl === 2 ? 650 : 400 }, r.lvl === 2 ? '고장 쪽' : r.lvl === 1 ? '경계' : '정상 범위'));
+  });
+  m.append(H('div', { class: 'panel scroll' }, svg));
+  const tb = H('tbody');
+  rows.slice().sort((p, q) => q.pN - p.pN).forEach(r => tb.append(H('tr', {}, [H('td', {}, `${isNew(r.k) ? '★ ' : ''}${r.k} · ${lab(r.k)}`), H('td', { class: 'small' }, r.g),
+    H('td', { class: 'num', style: r.lvl ? 'font-weight:650' : '' }, `${r.pN.toFixed(0)}%`), H('td', { class: 'num' }, `${r.pF.toFixed(0)}%`),
+    H('td', {}, H('span', { class: 'pill ' + (r.lvl === 2 ? 'bad' : r.lvl === 1 ? '' : 'ok') }, r.lvl === 2 ? '고장 쪽 (정상 상위 5% 밖)' : r.lvl === 1 ? '경계 (정상 상위 15%)' : '정상 범위'))])));
+  m.append(H('div', { class: 'panel scroll', style: 'margin-top:10px' }, H('table', {}, [H('thead', {}, H('tr', {}, ['피처', '묶음', '정상 120개보다 고장 쪽인 비율', '고장 30개 안 위치', '보기'].map((t, i) => H('th', { class: i === 2 || i === 3 ? 'num' : '' }, t)))), tb])));
+  m.append(H('p', { class: 'small' }, '파란 띠 = 학습 정상 120개의 5–95%, 가는 선 = 정상 중앙값. "정상보다 고장 쪽 98%" = 정상 100개 중 98개보다 고장에 가까운 값. "고장 30개 안 위치 50%" = 고장들의 한가운데쯤. ★ = 새 울림 피처.'));
+}
+
+// ---------------- 파일 한 개씩 (train 150개) ----------------
+let curFile = Math.max(0, T.findIndex(f => f.name === 'A022')), fileFilter = 'all';
+function viewFiles(m) {
+  const thrMed = quant(N.thr, .5), wo = D.old_wrong;
+  m.append(H('h1', {}, '파일 한 개씩 — train 150개의 특징과 판정'), H('p', { class: 'lead' }, '← → 키로 넘깁니다. 빨간 점 = 이 모델이 같은 분할 20회 중 한 번 이상 틀린 파일. 판정은 각 파일이 교차검증의 평가 쪽에 들어갔을 때(학습에 안 쓰였을 때) 기준입니다.'));
+  const tb = H('div', { class: 'toolbar' });
+  [['all', '전체 150'], ['wrong', `틀린 적 있음 ${T.filter((_, i) => N.wrong[i]).length}`], ['changed', `기준선과 달라짐 ${T.filter((_, i) => N.wrong[i] !== B.wrong[i]).length}`], ['fault', '고장 30'], ['normal', '정상 120']]
+    .forEach(([k, l]) => tb.append(H('button', { 'aria-pressed': fileFilter === k, onclick: () => { fileFilter = k; render() } }, l)));
+  m.append(tb);
+  const list = H('div', { class: 'flist panel' });
+  T.forEach((f, i) => { if (fileFilter === 'wrong' && !N.wrong[i]) return; if (fileFilter === 'changed' && N.wrong[i] === B.wrong[i]) return; if (fileFilter === 'fault' && !f.y) return; if (fileFilter === 'normal' && f.y) return;
+    list.append(H('button', { class: (f.y ? 'f' : 'n') + (N.wrong[i] ? ' wrong' : '') + (i === curFile ? ' cur' : ''), onclick: () => { curFile = i; render() } }, f.name)) });
+  m.append(list);
+  const i = curFile, f = T[i], fo = Object.assign({}, f, { label: f.y }), p = D.cv_prob_new[i];
+  const verdict = w => w === 0 ? H('span', { class: 'pill ok' }, '✓ 20회 모두 맞음') : H('span', { class: 'pill bad' }, `✕ 20회 중 ${w}회 틀림`);
+  m.append(H('h2', {}, [`${f.name} `, H('span', { class: 'pill ' + (f.y ? 'f' : 'n') }, f.y ? '실제: 고장' : '실제: 정상'), R83.includes(f.name) ? H('span', { class: 'pill', style: 'margin-left:6px' }, '기존 8.3k 규칙이 잡던 고장') : null]));
+  const n = f.ring.length, k24 = f.ring.filter(r => r[1] >= 2 && r[1] < 4).length;
+  m.append(H('div', { class: 'grid2' }, [
+    H('div', { class: 'panel' }, [H('div', { class: 'small' }, '판정 (평가 쪽에 들어갔을 때)'), probBar(p, thrMed),
+      H('dl', { class: 'kv', style: 'margin-top:8px' }, [
+        H('dt', {}, '이 모델 평균 확률'), H('dd', {}, `${fmt(p, 3)} · fold 임계값 중앙 ${fmt(thrMed, 3)} (fold 마다 다름)`),
+        H('dt', { style: 'font-weight:650' }, `이 모델 (${M.short})`), H('dd', {}, verdict(N.wrong[i])),
+        H('dt', {}, `규칙 없음 · ${CMP}`), H('dd', {}, verdict(B.wrong[i])),
+        H('dt', {}, '기존 최종 (RF 배깅 + 8.3k)'), H('dd', {}, verdict(wo[i] || 0)),
+        H('dt', {}, '충격'), H('dd', {}, `${n}개 · 직후 8 ms 가 2–4 kHz 로 운 충격 ${k24}개`),
+        ...D.new.map(k => [H('dt', {}, `★ ${k}`), H('dd', {}, `${(+D.vals[k][i]).toPrecision(3)} · 정상 ${fmt(pctNum(k, D.vals[k][i]), 0)}%보다 고장 쪽`)]).flat()])]),
+    H('div', { class: 'panel' }, [H('div', { class: 'small' }, '충격 울림 — 충격 하나 = 점 (가로 = 시각, 세로 = 직후 8 ms 주 주파수, 크기 = 세기). 주황 띠 = H8 이 세는 2–4 kHz'), ringPlot(fo)])]));
+  m.append(H('div', { class: 'grid2', style: 'margin-top:14px' }, [
+    H('div', { class: 'panel' }, [H('div', { class: 'small' }, 'PSD (log₁₀) — 파란 띠 = 학습 정상 120개 5–95%, 주황 칸 = 2–4 kHz(H8 · H13)'), psdPlot(fo)]),
+    H('div', { class: 'panel' }, [H('div', { class: 'small' }, '2초 파형 (200 Hz 고역통과, 5 ms마다 최대 |진폭|, 단위 g)'), envPlot(fo)])]));
+  m.append(H('h3', {}, `이 파일의 특징 — 이 모델이 쓰는 피처 ${D.used.length}개, 정상 범위 대비 위치`));
+  featPanel(m, Object.fromEntries(D.used.map(k => [k, D.vals[k][i]])), f.y === 1);
+}
+addEventListener('keydown', e => { if (location.hash !== '#files') return; if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { curFile = (curFile + (e.key === 'ArrowRight' ? 1 : -1) + T.length) % T.length; render() } });
+
+const views = { final: viewFinal, flow: viewFlow, perf: viewPerf, features: viewFeatures, errors: viewErrors, files: viewFiles, val: m => viewSet(m, 'val'), test: m => viewSet(m, 'test') };
+function render() {
+  const h = location.hash.slice(1), v = views[h] ? h : 'final';
+  document.querySelectorAll('nav a').forEach(a => a.setAttribute('aria-current', a.getAttribute('href') === '#' + v ? 'page' : 'false'));
+  const m = $('#main'); m.innerHTML = ''; tip.hidden = true; views[v](m);
+}
+addEventListener('hashchange', () => { render(); scrollTo(0, 0) });
+render();
+</script>
+</body>
+</html>

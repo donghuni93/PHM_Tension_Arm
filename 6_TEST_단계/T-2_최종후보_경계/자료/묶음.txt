@@ -1,0 +1,19 @@
+최종 모델이 쓴 피처 → 묶음
+AR_resid	울림
+A_kurt	충격
+A_segk	충격
+D_nimp	충격
+D_segk	충격
+H13_share_2-4k	울림
+H8_ring_2-4k	울림
+I_density	충격
+R_811_over_25	울림
+R_frac_2_5k	울림
+R_ring_25_58	울림
+R_ring_811_58	울림
+SK_200_3k	충격
+b25_5_kurt	충격
+b25_5_segk	충격
+
+출발점 0.5000 · 기여 분해 확률과 배깅 확률 최대 차이 7.77e-16
+train OOF 틀림: nor_055, nor_073, nor_106, abn_002

@@ -1,0 +1,14 @@
+C2-1 A_segk (구간 첨도 · 전대역) 중앙: train 정상 3.536 · train 고장 7.776 · val 4.213 · test 3.912
+C2-2 A_kurt (첨도 · 전대역) 중앙: train 정상 7.534 · train 고장 68.61 · val 8.943 · test 40.93
+C2-3 D_nimp (충격 수 (개)) 중앙: train 정상 4 · train 고장 12.5 · val 6 · test 8.5
+C2-4 I_density (충격 시간 비율 (%)) 중앙: train 정상 1.921 · train 고장 5.818 · val 2.261 · test 4.443
+C2-5 H8_ring_2-4k (2–4 kHz로 운 충격 비율) 중앙: train 정상 0.02878 · train 고장 0.1232 · val 0.1205 · test 0.07811
+C2-6 R_ring_25_58 (울림 에너지비 2–5 ÷ 5–8 kHz) 중앙: train 정상 0.3444 · train 고장 3.421 · val 2.302 · test 1.369
+C2-7 H13_share_2-4k (에너지 몫 · 2–4 kHz (%)) 중앙: train 정상 17.22 · train 고장 28.28 · val 21.34 · test 22.62
+C2-8 SK_200_3k (스펙트럼 첨도 · 0.2–3 kHz) 중앙: train 정상 2.366 · train 고장 24.67 · val 6.847 · test 27.85
+C2-9 R_ring_811_58 (울림 에너지비 8–11 ÷ 5–8 kHz) 중앙: train 정상 0.04461 · train 고장 1.126 · val 0.1215 · test 0.02779
+C2-10 b25_5_segk (구간 첨도 · 2.5–5 kHz) 중앙: train 정상 4.824 · train 고장 11.08 · val 5.51 · test 6.627
+C2-11 D_segk (구간 첨도 · 백색화) 중앙: train 정상 5.269 · train 고장 13.05 · val 7.991 · test 7.204
+C2-12 R_frac_2_5k (2–5 kHz 울림 비율 · 큰 충격) 중앙: train 정상 0 · train 고장 0.2 · val 0.3333 · test 0.1429
+C2-13 AR_resid (정상 AR 예측 오차) 중앙: train 정상 0.1254 · train 고장 0.7519 · val 0.2867 · test 0.1645
+판정 색 없음: 집단 색 = train 정상 파랑 · train 고장 주황 · val 보라 · test 회색, 가로선 = 중앙값(숫자)
